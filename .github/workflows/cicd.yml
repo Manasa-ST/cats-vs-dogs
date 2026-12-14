@@ -1,0 +1,48 @@
+
+name: Cats vs Dogs CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-deploy:
+    runs-on: [self-hosted, macOS, ARM64]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t manasa0320/cats-vs-dogs:v3-${{ github.run_number }} .
+
+      - name: Test application
+        run: |
+          docker run --rm manasa0320/cats-vs-dogs:v3-${{ github.run_number }} nginx -t
+          docker run --rm manasa0320/cats-vs-dogs:v3-${{ github.run_number }} grep -q "Cats vs Dogs" /usr/share/nginx/html/index.html
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish Docker image
+        run: |
+          docker push manasa0320/cats-vs-dogs:v3-${{ github.run_number }}
+
+      - name: Deploy to Kubernetes
+        run: |
+          kind load docker-image manasa0320/cats-vs-dogs:v3-${{ github.run_number }} --name exam-cluster
+          kubectl --context kind-exam-cluster set image deployment/cats-vs-dogs cats-vs-dogs=manasa0320/cats-vs-dogs:v3-${{ github.run_number }}
+          kubectl --context kind-exam-cluster rollout status deployment/cats-vs-dogs --timeout=300s
+
+      - name: Verify deployment
+        run: |
+          kubectl --context kind-exam-cluster get deployments
+          kubectl --context kind-exam-cluster get pods
