@@ -1,0 +1,11 @@
+replicaCount: 1
+
+image:
+  repository: cats-vs-dogs
+  tag: v3
+
+service:
+  port: 80
+
+appEnv: development
+appTheme: light
